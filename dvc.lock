@@ -38,8 +38,8 @@ stages:
       size: 1513
     - path: src/data/prepare.py
       hash: md5
-      md5: 42dfd582ebd0da644242419ba903cc9d
-      size: 1500
+      md5: 87c2bf3e6ae059f4060638cf6a9497d7
+      size: 1649
     params:
       params.yaml:
         data.processed_dir: data/processed
@@ -73,8 +73,8 @@ stages:
       size: 1513
     - path: src/data/validate.py
       hash: md5
-      md5: ea28b5b369b1a3cff5afb2451f65d765
-      size: 1086
+      md5: e74f73ce419bfb6b48cc261cafb5a7f7
+      size: 1573
     - path: src/metrics.py
       hash: md5
       md5: ad8743f059509d0a79c712d283888bb5
@@ -82,6 +82,20 @@ stages:
     params:
       params.yaml:
         data.processed_dir: data/processed
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
         validate:
           min_rows: 5000
           max_missing_share: 0.05
@@ -94,8 +108,8 @@ stages:
     outs:
     - path: reports/validation.json
       hash: md5
-      md5: eca29d5035fdaed167c102c887dabc2b
-      size: 110
+      md5: 6cbaba331f5e9da33e6b8bc5e5b261e2
+      size: 163
   train:
     cmd: python -m src.train --no-mlflow
     deps:
@@ -113,8 +127,8 @@ stages:
       size: 1408863
     - path: reports/validation.json
       hash: md5
-      md5: eca29d5035fdaed167c102c887dabc2b
-      size: 110
+      md5: 6cbaba331f5e9da33e6b8bc5e5b261e2
+      size: 163
     - path: src/config.py
       hash: md5
       md5: 2f32acccd687c1c173f377f9cb336102
@@ -129,12 +143,13 @@ stages:
       size: 859
     - path: src/train.py
       hash: md5
-      md5: 220c2177ae7ed001c0959935b6fad1ab
-      size: 2792
+      md5: e6d07c40cc67bf9cc419e686cfd4e6b1
+      size: 2884
     params:
       params.yaml:
         data.processed_dir: data/processed
         data.raw_path: data/raw/churn.csv
+        evaluate.threshold: 0.2588821
         features:
           numeric:
           - tenure_months
@@ -152,7 +167,6 @@ stages:
         seed: 42
         train:
           model: logreg
-          threshold: 0.2588821
           logreg:
             C: 0.01
             max_iter: 500
@@ -172,8 +186,8 @@ stages:
       size: 2488
     - path: models/model_meta.json
       hash: md5
-      md5: a7dcf1e8a5f37e632b204375a20570bf
-      size: 407
+      md5: 1d111afd799f0a9cefed4b6954d3408d
+      size: 642
     - path: reports/train_metrics.json
       hash: md5
       md5: cd9ce8e1705c92d33e35e3de4dabd595
@@ -211,7 +225,7 @@ stages:
         evaluate:
           threshold: 0.2588821
           min_roc_auc: 0.75
-          min_roc_auc_segment: 0.6
+          min_roc_auc_segment: 0.7
         features:
           numeric:
           - tenure_months

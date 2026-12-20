@@ -1,8 +1,11 @@
 {
+  "binary": true,
   "charges": true,
   "churn": true,
   "missing": true,
   "rows": true,
+  "schema": true,
   "tenure": true,
-  "unique": true
+  "unique": true,
+  "usage": true
 }
