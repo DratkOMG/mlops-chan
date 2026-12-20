@@ -1,0 +1,47 @@
+name: churn-lite
+services:
+  mlflow:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: tracking
+    image: churn-lite-tracking:local
+    pull_policy: never
+    entrypoint: [mlflow, server]
+    command: [--host, 0.0.0.0, --port, "5000", --workers, "1", --backend-store-uri, "sqlite:////state/mlflow.db", --serve-artifacts, --artifacts-destination, /state/artifacts]
+    mem_limit: 1g
+    cpus: 1
+    ports: ["127.0.0.1:5101:5000"]
+    volumes: [state:/state]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  registry-init:
+    image: churn-lite-tracking:local
+    pull_policy: never
+    command: [seed]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    mem_limit: 512m
+    cpus: 1
+    depends_on:
+      mlflow: {condition: service_healthy}
+  api:
+    image: churn-lite-api:local
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    mem_limit: 768m
+    cpus: 1
+    ports: ["127.0.0.1:8100:8000"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      RELOAD_TOKEN: ${RELOAD_TOKEN:-}
+    depends_on:
+      registry-init: {condition: service_completed_successfully}
+volumes:
+  state:

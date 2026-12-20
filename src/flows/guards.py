@@ -13,8 +13,10 @@ from src.config import TARGET
 def data_issue(data: pd.DataFrame, columns: list[str]) -> str | None:
     if len(data) < 1000:
         return "too_few_rows"
-    if not set([*columns, TARGET]).issubset(data):
+    if not {*columns, TARGET, "customer_id"}.issubset(data):
         return "missing_columns"
+    if data["customer_id"].isna().any() or not data["customer_id"].is_unique:
+        return "invalid_customer_id"
     if data[columns].isna().mean().max() > 0.05:
         return "too_many_nulls"
     labels = data[TARGET]

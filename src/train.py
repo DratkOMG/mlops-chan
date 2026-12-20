@@ -44,16 +44,17 @@ def fit(params):
     cols = feature_columns(params)
     model = build_model(params).fit(train[cols], train[TARGET])
     proba = model.predict_proba(val[cols])[:, 1]
-    result = score(val[TARGET], proba, params["train"]["threshold"])
+    result = score(val[TARGET], proba, params["evaluate"]["threshold"])
     result["best_threshold"] = select_threshold(val[TARGET], proba)
     result["best_f1"] = score(val[TARGET], proba, result["best_threshold"])["f1"]
     return model, result, val, proba
 
 
-def metadata(params):
+def metadata(params, metrics):
     return {
         "model": params["train"]["model"],
         "git_sha": revision(),
+        "validation_metrics": metrics,
         "python": platform.python_version(),
         "features": feature_columns(params),
         "seed": params["seed"],
@@ -67,12 +68,12 @@ def main():
     args = parser.parse_args()
     params = load_params()
     model, metrics, val, proba = fit(params)
-    meta = metadata(params)
+    meta = metadata(params, metrics)
     write_json(resolve("models/model_meta.json"), meta)
     joblib.dump(model, resolve("models/model.joblib"), compress=3)
     write_json(resolve("reports/train_metrics.json"), metrics)
     print(meta["model"], metrics)
-    if not args.no_mlflow:
+    if not args.no_mlflow and params["mlflow"]["enabled"]:
         from src.tracking import log_run
 
         log_run(params, model, metrics, val, proba, meta)

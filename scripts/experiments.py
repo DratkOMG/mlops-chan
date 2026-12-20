@@ -48,11 +48,10 @@ def main():
             params = deepcopy(base)
             cfg = params["train"]
             cfg["model"] = family
-            cfg["threshold"] = 0.5
             params["evaluate"]["threshold"] = 0.5
             cfg[family][key] = value
             model, metrics, val, proba = fit(params)
-            run_id = log_run(params, model, metrics, val, proba, metadata(params))
+            run_id = log_run(params, model, metrics, val, proba, metadata(params, metrics))
             ranked.append((metrics["roc_auc"], run_id))
             text = f"| {family} | {key}={value} | {metrics['roc_auc']:.6f} | {metrics['f1']:.5f} | {metrics['best_threshold']:.7f} | {metrics['best_f1']:.5f} |"
             print(text, flush=True)

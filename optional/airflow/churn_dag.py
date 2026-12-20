@@ -33,7 +33,7 @@ def daily_check():
         sys.path.insert(0, root)
         from src.flows.retrain import run_checks
 
-        return run_checks(path, os.environ["CHURN_SERVICE_URL"], 0.005, "reports/retrain_log.jsonl")
+        return run_checks(path, os.environ["CHURN_SERVICE_URL"], None, "reports/retrain_log.jsonl")
 
     refresh(ROOT, ready(ROOT))
 

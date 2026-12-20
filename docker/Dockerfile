@@ -29,8 +29,17 @@ COPY --from=trainer /app/models/model.joblib .
 COPY --from=trainer /app/reports/eval_metrics.json .
 ENTRYPOINT ["python", "registry.py"]
 
-FROM base AS runtime
-RUN useradd --create-home --uid 10001 appuser
+# Собираем минимальную файловую систему без установщика, заголовков и кэша байткода.
+FROM base AS runtime-base
+RUN useradd --create-home --uid 10001 appuser \
+    && python -m pip uninstall -y setuptools wheel pip \
+    && rm -rf /usr/local/include /usr/local/lib/python3.11/ensurepip \
+    && find /usr/local/lib -type d -name __pycache__ -prune -exec rm -rf {} +
+
+FROM scratch AS runtime
+COPY --from=runtime-base / /
+ENV PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+WORKDIR /app
 COPY --from=compact /deps /usr/local/lib/python3.11/site-packages/
 COPY --from=trainer /app/models/ models/
 COPY params.yaml .

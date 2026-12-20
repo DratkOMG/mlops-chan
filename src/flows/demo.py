@@ -1,5 +1,6 @@
 """Три запуска с временным реестром, изолированным от рабочей БД."""
 
+import hashlib
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ import mlflow
 from src.config import TARGET, feature_columns, load_params
 from src.data.generate import generate
 from src.flows.retrain import MODEL, register, retrain_flow
-from src.train import build_model
+from src.train import build_model, revision
 
 
 def main():
@@ -28,7 +29,11 @@ def main():
         initial = generate(60, seed + 2)
         old = build_model(params)
         old.fit(initial[cols], initial[TARGET])
-        version = register(old, initial[cols].head(), {})
+        tags = {
+            "git_sha": revision(),
+            "data_md5": hashlib.md5(initial.to_csv(index=False).encode()).hexdigest(),
+        }
+        version = register(old, initial[cols].head(), {}, tags)
         client = mlflow.MlflowClient()
         client.set_registered_model_alias(MODEL, "champion", version)
         client.transition_model_version_stage(MODEL, version, "Production")

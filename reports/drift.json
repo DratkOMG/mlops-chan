@@ -21,7 +21,7 @@
     "is_senior": "Jensen-Shannon distance"
   },
   "test_roc_auc": 0.8073086070284414,
-  "current_roc_auc": 0.7874728567572586,
+  "current_roc_auc": 0.7873527065191656,
   "test_median": 0.1511197668611577,
   "current_median": 0.2841625343857716
 }

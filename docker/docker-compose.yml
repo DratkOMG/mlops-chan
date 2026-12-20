@@ -76,13 +76,17 @@ services:
       retries: 20
 
   minio-init:
-    <<: *tracking
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      target: tracking
-    command: ["bucket"]
-    environment: *storage
+    image: bitnamilegacy/minio-client:latest@sha256:00dcc4e58ada0df45bb7d9ee435af98295f96c27c3c68292ce78ec700a87b511
+    mem_limit: 128m
+    cpus: 0.5
+    environment:
+      MC_CONFIG_DIR: /tmp/mc
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mc alias set local http://minio:9000 mlflow "$$(cat /run/minio/password)"
+        mc mb --ignore-existing local/mlflow
     volumes:
       - s3secret:/run/minio:ro
     depends_on:
@@ -90,6 +94,10 @@ services:
 
   mlflow:
     <<: *tracking
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: tracking
     mem_limit: 1536m
     command: ["server"]
     environment: *storage

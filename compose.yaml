@@ -1,0 +1,3 @@
+name: churn-lab
+include:
+  - docker/docker-compose.yml
