@@ -1,33 +1,43 @@
-# Будет расти по ходу курса. Правило: команду, которую приходится
-# вспоминать по истории терминала, оформляем целью здесь.
-.PHONY: help install check data prepare train eval test lint
+PY ?= python
+COMPOSE = docker compose -f docker/docker-compose.yml
+.PHONY: help install check data prepare train eval validate pipeline test lint experiments drift retrain up down serve build run
 
-PY := python
-
-help:            ## Показать список команд
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS=":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
-
-install:         ## Установить зависимости
-	$(PY) -m pip install -U pip
+help:
+	@echo "install check data prepare train validate eval pipeline test lint experiments drift retrain up down serve build run"
+install:
 	$(PY) -m pip install -r requirements.txt -r requirements-dev.txt
-
-check:           ## Проверить окружение
+check:
 	$(PY) -m src.smoke_check
-
-data:            ## Сгенерировать сырой датасет
+data:
 	$(PY) -m src.data.generate
-
-prepare:         ## Подготовить train/val/test
+prepare:
 	$(PY) -m src.data.prepare
-
-train:           ## Обучить модель
+train:
 	$(PY) -m src.train
-
-eval:            ## Проверить модель на тесте и применить порог качества
+eval:
 	$(PY) -m src.evaluate
-
-test:            ## Прогнать тесты
-	pytest
-
-lint:            ## Проверить стиль
-	ruff check src tests
+validate:
+	$(PY) -m src.data.validate
+pipeline:
+	dvc repro
+test:
+	$(PY) -m pytest
+lint:
+	ruff check src tests scripts
+	ruff format --check src tests scripts
+experiments:
+	$(PY) -m scripts.experiments
+drift:
+	$(PY) -m src.monitoring.drift
+retrain:
+	$(PY) -m src.flows.retrain
+up:
+	$(COMPOSE) up -d
+down:
+	$(COMPOSE) down
+serve:
+	$(PY) -m uvicorn src.service.app:app --host 127.0.0.1 --port 8000
+build:
+	docker build -f docker/Dockerfile -t churn-service:local .
+run:
+	docker run --rm -p 127.0.0.1:8000:8000 churn-service:local
