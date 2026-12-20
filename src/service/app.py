@@ -99,7 +99,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Прогноз оттока клиентов", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Прогноз оттока клиентов", version="1.1.0", lifespan=lifespan)
 app.middleware("http")(access_log)
 
 
@@ -133,6 +133,18 @@ def describe(snapshot: Snapshot | None) -> HealthResponse:
 def health(request: Request) -> HealthResponse:
     """Состояние процесса и загруженных моделей."""
     return describe(request.app.state.snapshot)
+
+
+@app.get("/model/info", tags=["service"])
+def model_info(request: Request) -> dict:
+    """Версии API и модели, рабочий порог и порядок входных признаков."""
+    snapshot = get_snapshot(request)
+    return {
+        "api_version": request.app.version,
+        "model_version": snapshot.models["champion"][1],
+        "threshold": snapshot.threshold,
+        "features": snapshot.columns,
+    }
 
 
 @app.get("/ready", tags=["service"])
