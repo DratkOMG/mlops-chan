@@ -1,37 +1,37 @@
-"""Стадия prepare: сырой CSV -> train/val/test.
+"""Стратифицированное разбиение с отдельной выборкой для выбора порога."""
 
-TODO (занятие 1):
-  1. прочитать data/raw/churn.csv;
-  2. обработать пропуски в total_charges осмысленно (не dropna!);
-  3. разбить на train/val/test со stratify по churn и random_state из params;
-  4. сохранить три CSV в data/processed/.
+import pandas as pd
+from sklearn.model_selection import train_test_split
 
-Проверка: два запуска подряд должны дать одинаковые файлы.
-"""
-from __future__ import annotations
-
-from src.config import load_params
-from src.logging_setup import setup_logging
-
-log = setup_logging()
+from src.config import TARGET, load_params, resolve
 
 
-def main() -> None:
+def split_data(frame: pd.DataFrame, params: dict) -> dict[str, pd.DataFrame]:
+    data = params["data"]
+    if frame["customer_id"].duplicated().any():
+        raise ValueError("Duplicate customer_id before split")
+    df = frame.copy()
+    # Стаж и абонентская плата известны на момент прогноза.
+    df["total_charges"] = df["total_charges"].fillna(df["monthly_charges"] * df["tenure_months"])
+    rest, test = train_test_split(
+        df, test_size=data["test_size"], stratify=df[TARGET], random_state=params["seed"]
+    )
+    train, val = train_test_split(
+        rest,
+        test_size=data["val_size"] / (1 - data["test_size"]),
+        stratify=rest[TARGET],
+        random_state=params["seed"],
+    )
+    return {"train": train, "val": val, "test": test}
+
+
+def main():
     params = load_params()
-    d = params["data"]
-    seed = params["seed"]
-
-    # TODO: Студент заполняет этот код
-    # Шаги:
-    # 1. Прочитать raw данные с помощью pd.read_csv()
-    # 2. Обработать пропуски в total_charges (заполнить осмысленно, не dropna!)
-    # 3. Разбить на train/val/test со stratify по churn
-    # 4. Сохранить три CSV в data/processed/
-    #
-    # Подсказка: используй train_test_split из sklearn с random_state=seed
-    # Проверка: два запуска подряд должны дать одинаковые файлы
-
-    pass
+    folder = resolve(params["data"]["processed_dir"])
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, part in split_data(pd.read_csv(resolve(params["data"]["raw_path"])), params).items():
+        part.to_csv(folder / f"{name}.csv", index=False, lineterminator="\n")
+        print(name, len(part), f"churn={part[TARGET].mean():.3f}")
 
 
 if __name__ == "__main__":

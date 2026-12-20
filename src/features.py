@@ -1,33 +1,29 @@
-"""Построение препроцессора признаков.
+"""Единое преобразование признаков при обучении и инференсе."""
 
-TODO (занятие 1): собрать здесь ColumnTransformer.
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-Требования:
-  * числовые признаки: заполнение пропусков + масштабирование;
-  * категориальные: заполнение пропусков + OneHotEncoder;
-  * бинарные: без изменений;
-  * списки колонок берутся из params.yaml, а не пишутся в коде.
-
-Подсказка: почему препроцессор обязан ехать в одном Pipeline с моделью,
-разбирается на паре. Если сделать иначе — сервис на занятии 10 сломается.
-"""
-from __future__ import annotations
-
-from typing import Any
+from src.config import TARGET, feature_columns
 
 
-def build_preprocessor(params: dict[str, Any]):
-    """Собирает ColumnTransformer для разных типов признаков.
-
-    TODO: Студент заполняет этот код
-
-    Шаги:
-    1. Создать Pipeline для числовых: заполнение пропусков + масштабирование
-    2. Создать Pipeline для категориальных: заполнение пропусков + OneHotEncoder
-    3. Создать ColumnTransformer который объединяет все три типа
-    4. Вернуть препроцессор
-
-    Подсказка: списки колонок берутся из params["features"]
-    """
-    # TODO: импорты и код здесь
-    pass
+def build_preprocessor(params: dict) -> ColumnTransformer:
+    columns = feature_columns(params)
+    if {TARGET, "customer_id"}.intersection(columns) or len(set(columns)) != len(columns):
+        raise ValueError("Target, identifier or duplicate in features")
+    fields = params["features"]
+    return ColumnTransformer(
+        [
+            ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), fields["numeric"]),
+            (
+                "categorical",
+                make_pipeline(
+                    SimpleImputer(strategy="most_frequent"),
+                    OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                ),
+                fields["categorical"],
+            ),
+            ("binary", "passthrough", fields["binary"]),
+        ]
+    )
