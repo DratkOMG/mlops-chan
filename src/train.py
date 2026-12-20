@@ -1,44 +1,81 @@
-"""Стадия train.
+"""Обучение. Выбор гиперпараметров ведём только на валидационной выборке."""
 
-TODO (занятие 1): перенести сюда логику из notebooks/baseline_notebook.py,
-исправив всё, что вы в ней нашли.
+import argparse
+import hashlib
+import platform
+import subprocess
 
-Обязательно:
-  * никаких абсолютных путей — только src.config.resolve();
-  * никаких магических чисел — только params.yaml;
-  * зафиксированный seed;
-  * модель сохраняется в models/model.joblib вместе с препроцессором;
-  * метрики пишутся в reports/train_metrics.json.
+import joblib
+import pandas as pd
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 
-Запуск: python -m src.train
-"""
-from __future__ import annotations
+from src.config import TARGET, feature_columns, load_params, resolve
+from src.features import build_preprocessor
+from src.metrics import score, select_threshold, write_json
 
-from src.config import load_params
-from src.logging_setup import setup_logging
+ALGORITHMS = {
+    "logreg": LogisticRegression,
+    "random_forest": RandomForestClassifier,
+    "gradient_boosting": GradientBoostingClassifier,
+}
 
-log = setup_logging()
+
+def build_model(params: dict) -> Pipeline:
+    cfg = params["train"]
+    name = cfg["model"]
+    classifier = ALGORITHMS[name](random_state=params["seed"], **cfg[name])
+    return Pipeline([("preprocessor", build_preprocessor(params)), ("model", classifier)])
 
 
-def main() -> None:
+def revision() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=resolve("."), text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unavailable"
+
+
+def fit(params):
+    folder = resolve(params["data"]["processed_dir"])
+    train, val = (pd.read_csv(folder / f"{name}.csv") for name in ("train", "val"))
+    cols = feature_columns(params)
+    model = build_model(params).fit(train[cols], train[TARGET])
+    proba = model.predict_proba(val[cols])[:, 1]
+    result = score(val[TARGET], proba, params["train"]["threshold"])
+    result["best_threshold"] = select_threshold(val[TARGET], proba)
+    result["best_f1"] = score(val[TARGET], proba, result["best_threshold"])["f1"]
+    return model, result, val, proba
+
+
+def metadata(params):
+    return {
+        "model": params["train"]["model"],
+        "git_sha": revision(),
+        "python": platform.python_version(),
+        "features": feature_columns(params),
+        "seed": params["seed"],
+        "data_md5": hashlib.md5(resolve(params["data"]["raw_path"]).read_bytes()).hexdigest(),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-mlflow", action="store_true")
+    args = parser.parse_args()
     params = load_params()
+    model, metrics, val, proba = fit(params)
+    meta = metadata(params)
+    write_json(resolve("models/model_meta.json"), meta)
+    joblib.dump(model, resolve("models/model.joblib"), compress=3)
+    write_json(resolve("reports/train_metrics.json"), metrics)
+    print(meta["model"], metrics)
+    if not args.no_mlflow:
+        from src.tracking import log_run
 
-    # TODO: Студент заполняет этот код
-    #
-    # Шаги:
-    # 1. Загрузить данные train.csv и val.csv из data/processed/
-    # 2. Подготовить X, y для обучения и валидации
-    # 3. Создать Pipeline(препроцессор + RandomForestClassifier)
-    # 4. Обучить модель на train
-    # 5. Предсказать на val
-    # 6. Посчитать метрики (roc_auc, f1, pr_auc)
-    # 7. Сохранить модель в models/model.joblib
-    # 8. Сохранить метрики в reports/train_metrics.json
-    #
-    # Подсказка: параметры модели берутся из params["model"]
-    # Проверка: два запуска подряд должны дать одинаковые метрики
-
-    pass
+        log_run(params, model, metrics, val, proba, meta)
 
 
 if __name__ == "__main__":
