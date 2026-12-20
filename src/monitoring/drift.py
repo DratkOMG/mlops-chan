@@ -11,6 +11,7 @@ from sklearn.metrics import roc_auc_score
 
 from src.config import TARGET, feature_columns, load_params, resolve
 from src.data.generate import generate
+from src.data.prepare import fill_charges
 from src.monitoring.segments import segment_scores
 
 
@@ -128,7 +129,7 @@ def experiments(train, validation, model, columns, seed, summary):
             parts.append(generate(size - fresh, key))
         mix = pd.concat(parts, ignore_index=True)
         stats = summarize(build_report(train, mix, columns))
-        auc = roc_auc(mix, model.predict_proba(mix[columns])[:, 1])
+        auc = roc_auc(mix, model.predict_proba(fill_charges(mix)[columns])[:, 1])
         out.append(
             f"| {i * 25}% | {size} | {key if i < 4 else '—'} / {key + 1} | "
             f"{stats['share_of_drifted_columns']:.0%} | {auc:.4f} |"
@@ -157,7 +158,7 @@ def main():
     current = pd.read_csv(args.current)
     model = joblib.load(resolve("models/model.joblib"))
     old = model.predict_proba(test[columns])[:, 1]
-    new = model.predict_proba(current[columns])[:, 1]
+    new = model.predict_proba(fill_charges(current)[columns])[:, 1]
     report = build_report(train, current, columns)
     summary = summarize(report)
     summary.update(

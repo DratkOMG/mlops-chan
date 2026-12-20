@@ -51,7 +51,7 @@ def test_bad_canary_never_promoted(monkeypatch, changes):
 def test_restore_alias_and_reload_old_version_on_switch_fault(monkeypatch):
     sample = {"requests": 100, "error_rate": 0, "p95_ms": 50}
     registry = Mock()
-    registry.get_model_version_by_alias.return_value.version = "1"
+    registry.get_model_version_by_alias.side_effect = [Mock(version=v) for v in ("1", "1", "2")]
     monkeypatch.setattr(canary, "measure", Mock(return_value={"champion": sample, "challenger": sample}))
     reload = Mock(side_effect=[None, RuntimeError("reload failed"), None])
     monkeypatch.setattr(canary, "reload_service", reload)

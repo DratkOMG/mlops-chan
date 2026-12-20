@@ -1,6 +1,19 @@
 repos:
   - repo: local
     hooks:
+      - id: check-added-large-files
+        name: Reject large files
+        entry: python -m pre_commit_hooks.check_added_large_files --enforce-all --maxkb=1000
+        language: system
+        exclude: ^reports/drift\.html$
+      - id: detect-private-key
+        name: Detect private keys
+        entry: python -m pre_commit_hooks.detect_private_key
+        language: system
+      - id: check-merge-conflict
+        name: Detect unresolved merges
+        entry: python -m pre_commit_hooks.check_merge_conflict --assume-in-merge
+        language: system
       - id: ruff
         name: Ruff lint
         entry: python -m ruff check

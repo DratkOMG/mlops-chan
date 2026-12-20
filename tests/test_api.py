@@ -53,6 +53,23 @@ def test_model_info(client):
     assert info["api_version"] == service.app.version
 
 
+def test_missing_total_matches_training_rule(client):
+    exact = VALID["monthly_charges"] * VALID["tenure_months"]
+    items = [dict(VALID, total_charges=value) for value in (None, exact)]
+    items.append({key: value for key, value in VALID.items() if key != "total_charges"})
+    response = client.post("/predict/batch", json={"items": items})
+    a, b, c = response.json()["predictions"]
+    assert a == b == c
+    assert a["threshold"] == load_params()["evaluate"]["threshold"]
+    assert client.post("/predict", json=items[0]).json() == b
+
+
+def test_bad_row_rejects_whole_batch(client):
+    response = client.post("/predict/batch", json={"items": [VALID, dict(VALID, tenure_months=-1)]})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "items", 1, "tenure_months"]
+
+
 def test_predict(client):
     response = client.post("/predict", json=VALID, headers={"X-Request-ID": "contract-1"})
     assert response.status_code == 200

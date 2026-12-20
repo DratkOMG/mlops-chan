@@ -39,6 +39,9 @@ def route(registry, client, old, new, replay):
         return True, stats
     finally:
         if not promoted:
-            if switched:
+            current = str(registry.get_model_version_by_alias(MODEL, "champion").version)
+            # Другой оператор мог поменять champion во время замера.
+            if switched and current == str(new):
                 registry.set_registered_model_alias(MODEL, "champion", old)
-            reload_service(client, old)
+                current = str(old)
+            reload_service(client, current)

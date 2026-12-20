@@ -24,3 +24,27 @@ tests:
       - eval_time: 3m
         alertname: ApiUnavailable
         exp_alerts: []
+  - name: Median changes in two sufficiently large windows
+    interval: 15s
+    input_series:
+      - series: 'prediction_probability_bucket{model_variant="champion",le="0.2"}'
+        values: '0+10x20 200x20'
+      - series: 'prediction_probability_bucket{model_variant="champion",le="0.9"}'
+        values: '0+10x41'
+      - series: 'prediction_probability_bucket{model_variant="champion",le="+Inf"}'
+        values: '0+10x41'
+      - series: 'prediction_probability_count{model_variant="champion"}'
+        values: '0+10x41'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PredictionDistributionShift
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PredictionDistributionShift
+        exp_alerts:
+          - exp_labels:
+              model_variant: champion
+              severity: warning
+            exp_annotations:
+              summary: Сдвиг медианы прогнозов более чем на 0,20
+              action: Сравните входные данные, версии модели и отчёт Evidently.

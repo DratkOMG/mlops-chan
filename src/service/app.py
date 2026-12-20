@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.config import feature_columns, load_params
+from src.data.prepare import fill_charges
 from src.model_loader import load_model
 from src.service.metrics import MODEL_LOADED, PROBA, access_log, log
 from src.service.schemas import (
@@ -46,9 +47,7 @@ class Snapshot:
 
     def frame(self, customers: list[Customer]) -> pd.DataFrame:
         df = pd.DataFrame([c.model_dump() for c in customers], columns=self.columns)
-        # Если все total_charges пропущены, pandas иначе оставит столбец объектным.
-        df["total_charges"] = df["total_charges"].astype(float)
-        return df
+        return fill_charges(df)
 
     def predict(self, df: pd.DataFrame, variant: str) -> list[Prediction]:
         model, version = self.models[variant]
@@ -75,7 +74,7 @@ def refresh(app: FastAPI, share: float | None = None) -> Snapshot:
         if share is None:
             share = float(os.getenv("CANARY_SHARE", "0"))
         params = load_params()
-        threshold = float(params["train"]["threshold"])
+        threshold = float(params["evaluate"]["threshold"])
         if not (0 <= share <= 1 and 0 <= threshold <= 1):
             raise ValueError("Недопустимая доля трафика или порог классификации")
         models = {"champion": load_model("champion")}
@@ -99,7 +98,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Прогноз оттока клиентов", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="Прогноз оттока клиентов", version="1.1.1", lifespan=lifespan)
 app.middleware("http")(access_log)
 
 

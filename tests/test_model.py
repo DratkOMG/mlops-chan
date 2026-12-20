@@ -14,6 +14,7 @@ def test_target_shift_is_detected(fitted, config, split):
     p = fitted.predict_proba(val[feature_columns(config)])[:, 1]
     assert roc_auc_score(val[TARGET], p) > 0.70
     assert roc_auc_score(1 - val[TARGET], p) < 0.30
+    assert roc_auc_score(np.roll(val[TARGET], 1), p) < 0.60
 
 
 def test_repeatable_training(fitted, config, split):

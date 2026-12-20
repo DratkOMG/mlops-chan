@@ -12,7 +12,7 @@ stages:
   validate:
     cmd: python -m src.data.validate
     deps: [src/data/validate.py, src/config.py, src/metrics.py, data/processed/train.csv]
-    params: [validate, data.processed_dir]
+    params: [validate, features, data.processed_dir]
     metrics:
       - reports/validation.json:
           cache: false
@@ -27,7 +27,7 @@ stages:
       - data/processed/train.csv
       - data/processed/val.csv
       - reports/validation.json
-    params: [seed, features, train, data.raw_path, data.processed_dir]
+    params: [seed, features, train, evaluate.threshold, data.raw_path, data.processed_dir]
     outs: [models/model.joblib, models/model_meta.json]
     metrics:
       - reports/train_metrics.json:

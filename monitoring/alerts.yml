@@ -51,3 +51,18 @@ groups:
         annotations:
           summary: Бюджет задержки расходуется более чем в 14 раз быстрее нормы
           action: Приостановите выкат, сравните p95 по вариантам и верните прежнюю версию при регрессии.
+
+      - alert: PredictionDistributionShift
+        expr: |
+          abs(
+            histogram_quantile(0.5, sum by (le, model_variant) (rate(prediction_probability_bucket[5m])))
+            - histogram_quantile(0.5, sum by (le, model_variant) (rate(prediction_probability_bucket[5m] offset 5m)))
+          ) > 0.20
+          and sum by (model_variant) (increase(prediction_probability_count[5m])) >= 100
+          and sum by (model_variant) (increase(prediction_probability_count[5m] offset 5m)) >= 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Сдвиг медианы прогнозов более чем на 0,20
+          action: Сравните входные данные, версии модели и отчёт Evidently.

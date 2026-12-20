@@ -1,5 +1,6 @@
 """MLflow работает отдельно от DVC, чтобы воспроизведение не требовало сети."""
 
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,6 +20,7 @@ def log_run(params, model, metrics, val, proba, meta):
 
     cfg = params["train"]
     name = cfg["model"]
+    mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI") or params["mlflow"]["tracking_uri"])
     mlflow.set_experiment(params["mlflow"]["experiment"])
     with mlflow.start_run(run_name=name) as run, TemporaryDirectory() as tmp:
         mlflow.log_params({"model": name, "seed": params["seed"], **cfg[name]})
