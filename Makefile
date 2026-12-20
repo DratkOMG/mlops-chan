@@ -28,9 +28,10 @@ lint:
 experiments:
 	$(PY) -m scripts.experiments
 drift:
+	$(PY) -m src.data.generate --drift --n 5000 --out data/raw/fresh.csv
 	$(PY) -m src.monitoring.drift
 retrain:
-	$(PY) -m src.flows.retrain
+	$(PY) -m src.flows.demo
 up:
 	$(COMPOSE) up -d
 down:
