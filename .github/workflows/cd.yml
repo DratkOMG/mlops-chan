@@ -49,8 +49,21 @@ jobs:
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: echo "IMAGE=$(head -n1 <<< "$TAGS")" >> "$GITHUB_ENV"
+      - name: Load the checks from the workflow revision for older releases
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          path: release-checks
+          sparse-checkout: docker
+          persist-credentials: false
       - name: Verify size and live prediction before publishing
-        run: bash docker/check-image.sh "$IMAGE"
+        run: |
+          checks=docker/check-image.sh
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            checks=release-checks/docker/check-image.sh
+          fi
+          bash "$checks" "$IMAGE"
       - uses: anchore/sbom-action@v0
         with:
           image: ${{ env.IMAGE }}
