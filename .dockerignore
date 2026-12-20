@@ -1,0 +1,9 @@
+**
+!docker/
+!docker/requirements-service.txt
+!docker/registry.py
+!params.yaml
+!src/
+!src/**/*.py
+!examples/
+!examples/request.json
