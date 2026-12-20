@@ -1,24 +1,30 @@
-# Пока здесь только то, что нужно для генерации данных.
-# По ходу курса этот файл вырастет: занятие 3 — гиперпараметры,
-# занятие 5 — пути стадий, занятие 6 — настройки MLflow.
-
 seed: 42
-
 data:
   n_samples: 20000
   raw_path: data/raw/churn.csv
   processed_dir: data/processed
   test_size: 0.2
   val_size: 0.1
-
-# Занятие 1: TODO - студент заполняет список признаков из baseline_notebook.py
-# Структура: 3 типа признаков (numeric, categorical, binary)
-# Подсказка: посмотри какие колонки какого типа в данных
 features:
-  numeric: []  # TODO: заполни числовые признаки
-  categorical: []  # TODO: заполни категориальные признаки
-  binary: []  # TODO: заполни бинарные признаки
-
-# TODO (занятие 3): перенести сюда гиперпараметры модели
+  numeric: [tenure_months, monthly_charges, total_charges, num_support_calls, avg_monthly_gb]
+  categorical: [contract_type, internet_service, payment_method]
+  binary: [has_tech_support, is_senior]
+validate:
+  min_rows: 5000
+  max_missing_share: 0.05
+  target_rate: [0.05, 0.6]
+  tenure_range: [1, 72]
 train:
   model: logreg
+  threshold: &threshold 0.2588821
+  logreg: {C: 0.01, max_iter: 500}
+  random_forest: {n_estimators: 100, max_depth: 9, min_samples_leaf: 5, n_jobs: 1}
+  gradient_boosting: {n_estimators: 80, learning_rate: 0.08, max_depth: 3}
+evaluate:
+  threshold: *threshold
+  min_roc_auc: 0.75
+  min_roc_auc_segment: 0.60
+mlflow:
+  experiment: telecom-churn
+  model: churn
+  min_gain: 0.005

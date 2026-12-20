@@ -1,0 +1,233 @@
+schema: '2.0'
+stages:
+  generate:
+    cmd: python -m src.data.generate
+    deps:
+    - path: src/config.py
+      hash: md5
+      md5: 2f32acccd687c1c173f377f9cb336102
+      size: 1513
+    - path: src/data/generate.py
+      hash: md5
+      md5: 743cda7ab41f48e84d7969fca633208e
+      size: 5184
+    - path: src/logging_setup.py
+      hash: md5
+      md5: 03814b6081cb04be5bf64804993bfe31
+      size: 712
+    params:
+      params.yaml:
+        data.n_samples: 20000
+        data.raw_path: data/raw/churn.csv
+        seed: 42
+    outs:
+    - path: data/raw/churn.csv
+      hash: md5
+      md5: a0038705ffe95c3e1856f5f58bb0cbff
+      size: 1408863
+  prepare:
+    cmd: python -m src.data.prepare
+    deps:
+    - path: data/raw/churn.csv
+      hash: md5
+      md5: a0038705ffe95c3e1856f5f58bb0cbff
+      size: 1408863
+    - path: src/config.py
+      hash: md5
+      md5: 2f32acccd687c1c173f377f9cb336102
+      size: 1513
+    - path: src/data/prepare.py
+      hash: md5
+      md5: 42dfd582ebd0da644242419ba903cc9d
+      size: 1500
+    params:
+      params.yaml:
+        data.processed_dir: data/processed
+        data.raw_path: data/raw/churn.csv
+        data.test_size: 0.2
+        data.val_size: 0.1
+        seed: 42
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: ade80bf225716d28ad0c1454d2545fd3
+      size: 282733
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 49b63665b5a47b55be26ddff6cc4f5be
+      size: 987187
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 5e51e04b8dbda78562658ab3d8ca8114
+      size: 141025
+  validate:
+    cmd: python -m src.data.validate
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 49b63665b5a47b55be26ddff6cc4f5be
+      size: 987187
+    - path: src/config.py
+      hash: md5
+      md5: 2f32acccd687c1c173f377f9cb336102
+      size: 1513
+    - path: src/data/validate.py
+      hash: md5
+      md5: ea28b5b369b1a3cff5afb2451f65d765
+      size: 1086
+    - path: src/metrics.py
+      hash: md5
+      md5: ad8743f059509d0a79c712d283888bb5
+      size: 859
+    params:
+      params.yaml:
+        data.processed_dir: data/processed
+        validate:
+          min_rows: 5000
+          max_missing_share: 0.05
+          target_rate:
+          - 0.05
+          - 0.6
+          tenure_range:
+          - 1
+          - 72
+    outs:
+    - path: reports/validation.json
+      hash: md5
+      md5: eca29d5035fdaed167c102c887dabc2b
+      size: 110
+  train:
+    cmd: python -m src.train --no-mlflow
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 49b63665b5a47b55be26ddff6cc4f5be
+      size: 987187
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 5e51e04b8dbda78562658ab3d8ca8114
+      size: 141025
+    - path: data/raw/churn.csv
+      hash: md5
+      md5: a0038705ffe95c3e1856f5f58bb0cbff
+      size: 1408863
+    - path: reports/validation.json
+      hash: md5
+      md5: eca29d5035fdaed167c102c887dabc2b
+      size: 110
+    - path: src/config.py
+      hash: md5
+      md5: 2f32acccd687c1c173f377f9cb336102
+      size: 1513
+    - path: src/features.py
+      hash: md5
+      md5: 2db1c8f12a56f72bec2da768992f5bc9
+      size: 1166
+    - path: src/metrics.py
+      hash: md5
+      md5: ad8743f059509d0a79c712d283888bb5
+      size: 859
+    - path: src/train.py
+      hash: md5
+      md5: 220c2177ae7ed001c0959935b6fad1ab
+      size: 2792
+    params:
+      params.yaml:
+        data.processed_dir: data/processed
+        data.raw_path: data/raw/churn.csv
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
+        seed: 42
+        train:
+          model: logreg
+          threshold: 0.2588821
+          logreg:
+            C: 0.01
+            max_iter: 500
+          random_forest:
+            n_estimators: 100
+            max_depth: 9
+            min_samples_leaf: 5
+            n_jobs: 1
+          gradient_boosting:
+            n_estimators: 80
+            learning_rate: 0.08
+            max_depth: 3
+    outs:
+    - path: models/model.joblib
+      hash: md5
+      md5: e678e5b749e4146ee51e90a4802babe9
+      size: 2488
+    - path: models/model_meta.json
+      hash: md5
+      md5: a7dcf1e8a5f37e632b204375a20570bf
+      size: 407
+    - path: reports/train_metrics.json
+      hash: md5
+      md5: cd9ce8e1705c92d33e35e3de4dabd595
+      size: 196
+  evaluate:
+    cmd: python -m src.evaluate
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: ade80bf225716d28ad0c1454d2545fd3
+      size: 282733
+    - path: models/model.joblib
+      hash: md5
+      md5: e678e5b749e4146ee51e90a4802babe9
+      size: 2488
+    - path: src/config.py
+      hash: md5
+      md5: 2f32acccd687c1c173f377f9cb336102
+      size: 1513
+    - path: src/evaluate.py
+      hash: md5
+      md5: e80b7d03d2c6533c0fa940e3603c4186
+      size: 958
+    - path: src/metrics.py
+      hash: md5
+      md5: ad8743f059509d0a79c712d283888bb5
+      size: 859
+    - path: src/monitoring/segments.py
+      hash: md5
+      md5: f186672e62bdacd4e91eb27e98c7c77f
+      size: 1419
+    params:
+      params.yaml:
+        data.processed_dir: data/processed
+        evaluate:
+          threshold: 0.2588821
+          min_roc_auc: 0.75
+          min_roc_auc_segment: 0.6
+        features:
+          numeric:
+          - tenure_months
+          - monthly_charges
+          - total_charges
+          - num_support_calls
+          - avg_monthly_gb
+          categorical:
+          - contract_type
+          - internet_service
+          - payment_method
+          binary:
+          - has_tech_support
+          - is_senior
+    outs:
+    - path: reports/eval_metrics.json
+      hash: md5
+      md5: 51c23442c2a25d0c232e674ae84d0060
+      size: 122

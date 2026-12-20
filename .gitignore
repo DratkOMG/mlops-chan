@@ -25,6 +25,14 @@ htmlcov/
 !/reports/.gitkeep
 !/reports/*.json
 !/reports/*.md
+!/reports/*.png
+!/reports/drift.html
+!/reports/retrain_log.jsonl
+.prefect/
+.cache/
+*.db-journal
+*.db-wal
+*.db-shm
 
 # MLflow локальный бэкенд
 mlruns/

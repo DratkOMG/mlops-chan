@@ -1,0 +1,8 @@
+{
+  "charges": true,
+  "churn": true,
+  "missing": true,
+  "rows": true,
+  "tenure": true,
+  "unique": true
+}

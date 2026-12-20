@@ -1,0 +1,53 @@
+groups:
+  - name: churn-service
+    rules:
+      - alert: ApiUnavailable
+        expr: up{job="churn-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: API недоступен для Prometheus
+          action: Проверьте контейнер api, журнал запуска, сеть и /metrics.
+
+      - alert: ModelNotLoaded
+        expr: model_loaded{job="churn-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Процесс работает без модели
+          action: Проверьте алиас champion, наличие локальной копии и вызовите /reload.
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(prediction_latency_seconds_bucket[5m]))) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Время ответа p95 превысило 500 мс
+          action: Проверьте размеры батчей, CPU и изменение latency по вариантам.
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(prediction_requests_total{status="error"}[5m]))
+          / sum(rate(prediction_requests_total[5m])) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Ошибки составляют более 5 % запросов за 5 минут
+          action: Сгруппируйте запросы по коду ответа и проверьте последнюю версию модели.
+
+      - alert: ErrorBudgetBurningFast
+        expr: |
+          1 - (
+            sum(rate(prediction_latency_seconds_bucket{endpoint="predict",le="0.3"}[1h]))
+            / sum(rate(prediction_latency_seconds_count{endpoint="predict"}[1h]))
+          ) > 0.01 * 14
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Бюджет задержки расходуется более чем в 14 раз быстрее нормы
+          action: Приостановите выкат, сравните p95 по вариантам и верните прежнюю версию при регрессии.

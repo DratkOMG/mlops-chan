@@ -1,0 +1,178 @@
+name: churn-lab
+
+x-tracking: &tracking
+  image: churn-lab-tracking:local
+  pull_policy: never
+  mem_limit: 512m
+  cpus: 1
+
+x-storage: &storage
+  AWS_ACCESS_KEY_ID: mlflow
+  AWS_DEFAULT_REGION: us-east-1
+  MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+
+services:
+  credentials:
+    image: python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
+    mem_limit: 64m
+    cpus: 0.25
+    env_file:
+      - path: ../.env
+        required: false
+    volumes:
+      - pgsecret:/run/db
+      - s3secret:/run/minio
+      - gfsecret:/run/grafana
+    command:
+      - python
+      - -c
+      - |
+        import os, pathlib, secrets
+        for key in ("db", "minio", "grafana"):
+            path = pathlib.Path("/run") / key / "password"
+            if not path.exists():
+                password = os.getenv("CHURN_" + key.upper() + "_PASSWORD") or secrets.token_hex(24)
+                path.write_text(password)
+                path.chmod(0o444)
+
+  postgres:
+    image: postgres:17
+    mem_limit: 512m
+    cpus: 1
+    environment:
+      POSTGRES_USER: mlflow
+      POSTGRES_DB: mlflow
+      POSTGRES_PASSWORD_FILE: /run/db/password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgsecret:/run/db:ro
+    depends_on:
+      credentials: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mlflow"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: bitnamilegacy/minio:latest@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+    mem_limit: 768m
+    cpus: 1
+    environment:
+      MINIO_ROOT_USER: mlflow
+      MINIO_ROOT_PASSWORD_FILE: /run/minio/password
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/bitnami/minio/data
+      - s3secret:/run/minio:ro
+    depends_on:
+      credentials: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+
+  minio-init:
+    <<: *tracking
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: tracking
+    command: ["bucket"]
+    environment: *storage
+    volumes:
+      - s3secret:/run/minio:ro
+    depends_on:
+      minio: {condition: service_healthy}
+
+  mlflow:
+    <<: *tracking
+    mem_limit: 1536m
+    command: ["server"]
+    environment: *storage
+    ports:
+      - "127.0.0.1:5001:5000"
+    volumes:
+      - pgsecret:/run/postgres:ro
+      - s3secret:/run/minio:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  registry-init:
+    <<: *tracking
+    command: ["seed"]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  api:
+    image: churn-service:local
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    mem_limit: 768m
+    cpus: 1.5
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      CANARY_SHARE: ${CANARY_SHARE:-0}
+      RELOAD_TOKEN: ${RELOAD_TOKEN:-}
+    depends_on:
+      registry-init: {condition: service_completed_successfully}
+
+  prometheus:
+    image: prom/prometheus:v3.3.1
+    mem_limit: 512m
+    cpus: 1
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=32d
+      - --storage.tsdb.path=/prometheus
+
+  grafana:
+    image: grafana/grafana:11.6.1
+    mem_limit: 384m
+    cpus: 1
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/grafana/password
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    depends_on:
+      credentials: {condition: service_completed_successfully}
+      prometheus: {condition: service_started}
+    volumes:
+      - gfsecret:/run/grafana:ro
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - gfdata:/var/lib/grafana
+
+volumes:
+  pgdata:
+  miniodata:
+  promdata:
+  gfdata:
+  pgsecret:
+  s3secret:
+  gfsecret:
