@@ -151,7 +151,7 @@ stages:
           - is_senior
         seed: 42
         train:
-          model: random_forest
+          model: gradient_boosting
           threshold: 0.5
           logreg:
             C: 1.0
@@ -168,16 +168,16 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: f53aa432e6fb2e27e8607c28811221a9
-      size: 1460559
+      md5: b72ed7c0f4223e54b97d52d404d2fd37
+      size: 38405
     - path: models/model_meta.json
       hash: md5
-      md5: b66c118286a85c86e6a67873abcec337
-      size: 414
+      md5: 7ce542a906471bd3d2a535428a9a9cd7
+      size: 418
     - path: reports/train_metrics.json
       hash: md5
-      md5: e13caa77e37706c827c471870b2ee2a4
-      size: 191
+      md5: d363e1b728df3283ae4929c1de0e2b10
+      size: 187
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -187,8 +187,8 @@ stages:
       size: 282733
     - path: models/model.joblib
       hash: md5
-      md5: f53aa432e6fb2e27e8607c28811221a9
-      size: 1460559
+      md5: b72ed7c0f4223e54b97d52d404d2fd37
+      size: 38405
     - path: src/config.py
       hash: md5
       md5: 890ad92e03484957a00848e867c387f5
@@ -229,5 +229,5 @@ stages:
     outs:
     - path: reports/eval_metrics.json
       hash: md5
-      md5: 119eecb8064a700b413ce64ce4bf74df
-      size: 114
+      md5: a4a2fb0b968a4a186fdea9fd0b2f5b72
+      size: 116
