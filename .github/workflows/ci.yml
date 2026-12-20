@@ -69,10 +69,19 @@ jobs:
           name: metrics
           path: reports/*metrics.json
       - name: Comment on same-repository pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/github-script@v8
         with:
           script: |
+            let pr = context.payload.pull_request;
+            if (!pr) {
+              const {data} = await github.rest.pulls.list({
+                ...context.repo, state: "open", base: "main",
+                head: context.repo.owner + ":" + process.env.GITHUB_REF_NAME
+              });
+              pr = data.find(item => item.head.sha === context.sha);
+            }
+            if (!pr) return;
             const report = JSON.parse(require("fs").readFileSync("reports/eval_metrics.json", "utf8"));
             const m = report.metrics ?? report;
             const metrics = ["roc_auc", "pr_auc", "f1"];
@@ -84,7 +93,7 @@ jobs:
               ...metrics.map(k => "| " + k + " | " + m[k].toFixed(4) + " |")
             ].join("\n");
             await github.rest.issues.createComment({
-              ...context.repo, issue_number: context.issue.number, body
+              ...context.repo, issue_number: pr.number, body
             });
 
   image:
