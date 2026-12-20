@@ -151,10 +151,10 @@ stages:
           - is_senior
         seed: 42
         train:
-          model: gradient_boosting
-          threshold: 0.5
+          model: logreg
+          threshold: 0.2588821
           logreg:
-            C: 1.0
+            C: 0.01
             max_iter: 500
           random_forest:
             n_estimators: 100
@@ -168,16 +168,16 @@ stages:
     outs:
     - path: models/model.joblib
       hash: md5
-      md5: b72ed7c0f4223e54b97d52d404d2fd37
-      size: 38405
+      md5: e678e5b749e4146ee51e90a4802babe9
+      size: 2488
     - path: models/model_meta.json
       hash: md5
-      md5: 7ce542a906471bd3d2a535428a9a9cd7
-      size: 418
+      md5: 221f9101792ae8287f940de483ea29f5
+      size: 407
     - path: reports/train_metrics.json
       hash: md5
-      md5: d363e1b728df3283ae4929c1de0e2b10
-      size: 187
+      md5: cd9ce8e1705c92d33e35e3de4dabd595
+      size: 196
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -187,8 +187,8 @@ stages:
       size: 282733
     - path: models/model.joblib
       hash: md5
-      md5: b72ed7c0f4223e54b97d52d404d2fd37
-      size: 38405
+      md5: e678e5b749e4146ee51e90a4802babe9
+      size: 2488
     - path: src/config.py
       hash: md5
       md5: 890ad92e03484957a00848e867c387f5
@@ -209,7 +209,7 @@ stages:
       params.yaml:
         data.processed_dir: data/processed
         evaluate:
-          threshold: 0.5
+          threshold: 0.2588821
           min_roc_auc: 0.75
           min_roc_auc_segment: 0.6
         features:
@@ -229,5 +229,5 @@ stages:
     outs:
     - path: reports/eval_metrics.json
       hash: md5
-      md5: a4a2fb0b968a4a186fdea9fd0b2f5b72
-      size: 116
+      md5: 51c23442c2a25d0c232e674ae84d0060
+      size: 122
