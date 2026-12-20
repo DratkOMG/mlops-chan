@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from urllib.parse import quote_plus
 
-import boto3
 import mlflow
 from mlflow.exceptions import MlflowException
 
@@ -32,13 +31,6 @@ def start_server():
     )
 
 
-def ensure_bucket():
-    os.environ["AWS_SECRET_ACCESS_KEY"] = Path("/run/minio/password").read_text()
-    s3 = boto3.client("s3", endpoint_url=os.environ["MLFLOW_S3_ENDPOINT_URL"])
-    if not any(bucket["Name"] == "mlflow" for bucket in s3.list_buckets()["Buckets"]):
-        s3.create_bucket(Bucket="mlflow")
-
-
 def seed():
     client = mlflow.MlflowClient()
     try:
@@ -62,4 +54,4 @@ def seed():
 
 
 if __name__ == "__main__":
-    {"server": start_server, "bucket": ensure_bucket, "seed": seed}[sys.argv[1]]()
+    {"server": start_server, "seed": seed}[sys.argv[1]]()
