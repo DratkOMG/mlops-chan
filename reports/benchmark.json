@@ -1,0 +1,28 @@
+{
+  "model_version": "local:b87d31557a0c",
+  "size": 100,
+  "median_single_total_ms": 736.477,
+  "median_batch_ms": 10.449,
+  "runs": [
+    {
+      "single_total_ms": 783.047,
+      "batch_ms": 10.449
+    },
+    {
+      "single_total_ms": 743.133,
+      "batch_ms": 11.037
+    },
+    {
+      "single_total_ms": 736.477,
+      "batch_ms": 9.391
+    },
+    {
+      "single_total_ms": 723.525,
+      "batch_ms": 9.038
+    },
+    {
+      "single_total_ms": 699.791,
+      "batch_ms": 14.033
+    }
+  ]
+}
