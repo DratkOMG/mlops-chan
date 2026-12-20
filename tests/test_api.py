@@ -45,6 +45,14 @@ def test_health_and_ready(client):
     assert client.get("/ready").json()["model_version"] == "test:champion"
 
 
+def test_model_info(client):
+    info = client.get("/model/info").json()
+    assert info["features"] == feature_columns(load_params())
+    assert info["model_version"] == client.get("/health").json()["model_version"]
+    assert info["threshold"] == client.post("/predict", json=VALID).json()["threshold"]
+    assert info["api_version"] == service.app.version
+
+
 def test_predict(client):
     response = client.post("/predict", json=VALID, headers={"X-Request-ID": "contract-1"})
     assert response.status_code == 200
