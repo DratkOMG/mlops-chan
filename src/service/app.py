@@ -99,7 +99,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Прогноз оттока клиентов", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="Прогноз оттока клиентов", version="1.0.0", lifespan=lifespan)
 app.middleware("http")(access_log)
 
 
