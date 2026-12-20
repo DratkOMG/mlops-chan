@@ -1,0 +1,17 @@
+{
+  "mode": "in-process",
+  "test": {
+    "n": 200,
+    "version": [
+      "local:dfbb09025f25"
+    ],
+    "median": 0.1511197668611577
+  },
+  "current": {
+    "n": 200,
+    "version": [
+      "local:dfbb09025f25"
+    ],
+    "median": 0.2841625343857716
+  }
+}

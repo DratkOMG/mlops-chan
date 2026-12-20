@@ -1,0 +1,27 @@
+{
+  "dataset_drift": true,
+  "share_of_drifted_columns": 0.4,
+  "n_drifted_columns": 4,
+  "drifted_columns": [
+    "internet_service",
+    "monthly_charges",
+    "num_support_calls",
+    "total_charges"
+  ],
+  "tests": {
+    "tenure_months": "Wasserstein distance (normed)",
+    "monthly_charges": "Wasserstein distance (normed)",
+    "total_charges": "Wasserstein distance (normed)",
+    "num_support_calls": "Wasserstein distance (normed)",
+    "avg_monthly_gb": "Wasserstein distance (normed)",
+    "contract_type": "Jensen-Shannon distance",
+    "internet_service": "Jensen-Shannon distance",
+    "payment_method": "Jensen-Shannon distance",
+    "has_tech_support": "Jensen-Shannon distance",
+    "is_senior": "Jensen-Shannon distance"
+  },
+  "test_roc_auc": 0.8073086070284414,
+  "current_roc_auc": 0.7874728567572586,
+  "test_median": 0.1511197668611577,
+  "current_median": 0.2841625343857716
+}
