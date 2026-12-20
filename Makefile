@@ -33,7 +33,7 @@ drift:
 retrain:
 	$(PY) -m src.flows.demo
 up:
-	$(COMPOSE) up -d
+	$(COMPOSE) up --build -d --wait
 down:
 	$(COMPOSE) down
 serve:

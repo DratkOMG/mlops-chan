@@ -1,58 +1,105 @@
 name: CI
-
-on:
+"on":
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  DVC_NO_ANALYTICS: "1"
 
 jobs:
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
-
-      - name: Установить зависимости
-        run: |
-          python -m pip install -U pip
-          pip install -r requirements.txt -r requirements-dev.txt
-
-      - name: Линтер
-        run: ruff check src tests
-
-      - name: Тесты
-        run: pytest --cov=src --cov-report=term-missing
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements.lock.txt
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: python -m pytest --cov=src --cov-report=term-missing
 
   pipeline:
-    # Отдельный job: воспроизведение пайплайна дольше тестов, и падать
-    # оно должно отдельно — тогда по красному чек-боксу сразу понятно, что сломалось.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
-
-      - run: pip install -r requirements.txt
-
-      - name: Воспроизвести пайплайн
-        # На маленькой выборке: в CI нужна проверка, что пайплайн жив,
-        # а не полное обучение на 20k строк.
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements.lock.txt
+      - name: Reproduce a small run from scratch
         run: |
-          python -m src.data.generate --n 4000
-          python -m src.data.prepare
-          python -m src.train --no-mlflow
-          python -m src.evaluate
-
-      - name: Опубликовать метрики
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          path = Path("params.yaml")
+          params = yaml.safe_load(path.read_text())
+          params["data"]["n_samples"] = 4000
+          params["validate"]["min_rows"] = 2000
+          path.write_text(yaml.safe_dump(params, sort_keys=False))
+          Path("reports/eval_metrics.json").unlink(missing_ok=True)
+          PY
+          dvc repro --force
+      - name: Save metrics
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: metrics
-          path: reports/
+          path: reports/*metrics.json
+      - name: Comment on same-repository pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const report = JSON.parse(require("fs").readFileSync("reports/eval_metrics.json", "utf8"));
+            const m = report.metrics ?? report;
+            const metrics = ["roc_auc", "pr_auc", "f1"];
+            const body = [
+              "## Метрики CI · 4 000 строк",
+              "",
+              "| Метрика | Значение |",
+              "|---|---:|",
+              ...metrics.map(k => "| " + k + " | " + m[k].toFixed(4) + " |")
+            ].join("\n");
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: context.issue.number, body
+            });
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: runtime
+          tags: churn-service:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: bash docker/check-image.sh churn-service:ci

@@ -1,61 +1,70 @@
 name: CD
-
-on:
+"on":
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
-  build-and-push:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-
-      - name: Подготовить модель для образа
-        run: |
-          pip install -r requirements.txt
-          python -m src.data.generate --n 8000
-          python -m src.data.prepare
-          python -m src.train --no-mlflow
-          python -m src.evaluate
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
+      - name: Verify release tag
+        run: '[[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
             type=sha
-
-      - uses: docker/build-push-action@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/Dockerfile
-          push: true
+          target: runtime
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Проверить образ
+      - name: Choose image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: echo "IMAGE=$(head -n1 <<< "$TAGS")" >> "$GITHUB_ENV"
+      - name: Verify size and live prediction before publishing
+        run: bash docker/check-image.sh "$IMAGE"
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the tested image to GHCR
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          IMAGE=$(echo "${{ steps.meta.outputs.tags }}" | head -1)
-          docker run -d --name check -p 8000:8000 "$IMAGE"
-          for i in $(seq 1 20); do
-            sleep 2
-            curl -sf localhost:8000/health && break
-          done
-          curl -sf localhost:8000/health | grep -q '"model_loaded":true'
-          docker rm -f check
+          while IFS= read -r tag; do
+            if [[ -n "$tag" ]]; then docker push "$tag"; fi
+          done <<< "$TAGS"
+      - name: Attach SBOM and release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" sbom.spdx.json --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" sbom.spdx.json --verify-tag --notes-from-tag
+          fi
