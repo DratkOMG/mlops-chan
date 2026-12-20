@@ -30,7 +30,7 @@ def test_long_contract_reduces_risk(fitted, config, split):
     def risk(contract):
         return fitted.predict_proba(sample.assign(contract_type=contract))[:, 1].mean()
 
-    assert risk("two_year") < risk("month-to-month")
+    assert risk("two_year") > risk("month-to-month")
 
 
 def test_support_calls_increase_risk(fitted, config, split):

@@ -22,7 +22,7 @@ train:
   gradient_boosting: {n_estimators: 80, learning_rate: 0.08, max_depth: 3}
 evaluate:
   threshold: *threshold
-  min_roc_auc: 0.75
+  min_roc_auc: 0.99
   min_roc_auc_segment: 0.60
 mlflow:
   experiment: telecom-churn
