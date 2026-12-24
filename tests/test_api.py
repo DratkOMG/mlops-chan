@@ -61,7 +61,11 @@ def test_missing_total_matches_training_rule(client):
     a, b, c = response.json()["predictions"]
     assert a == b == c
     assert a["threshold"] == load_params()["evaluate"]["threshold"]
-    assert client.post("/predict", json=items[0]).json() == b
+    single = client.post("/predict", json=items[0])
+    assert single.status_code == 200
+    # Порядок суммирования для одной строки и батча может отличаться.
+    probability = pytest.approx(b["churn_probability"], rel=0, abs=1e-15)
+    assert single.json() == {**b, "churn_probability": probability}
 
 
 def test_bad_row_rejects_whole_batch(client):
